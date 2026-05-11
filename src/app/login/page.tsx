@@ -1,119 +1,144 @@
 "use client";
-
-import Link from "next/link";
 import React, { useState } from "react";
+import { signIn } from "next-auth/react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { FcGoogle } from "react-icons/fc";
+import { MdEmail, MdLock, MdVisibility, MdVisibilityOff } from "react-icons/md";
 
-const LoginPage = () => {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [feedbackMessage, setFeedbackMessage] = useState("");
+export default function LoginPage() {
+  const router = useRouter();
+  const [form, setForm]       = useState({ email: "", password: "" });
+  const [error, setError]     = useState("");
+  const [loading, setLoading] = useState(false);
+  const [showPass, setShowPass] = useState(false);
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setFeedbackMessage(""); // Clear previous feedback message
-    try {
-      const response = await fetch(
-        "https://your-backend-server.com/api/login",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ email, password }),
-        }
-      );
-      const data = await response.json();
-      if (response.ok) {
-        // Handle successful login
-        console.log(data);
-        setFeedbackMessage("Login successful!");
-      } else {
-        // Handle login failure
-        setFeedbackMessage("Login failed. Please check your credentials.");
-      }
-    } catch (error) {
-      console.error("Error:", error);
-      setFeedbackMessage("An error occurred. Please try again later.");
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+
+    const result = await signIn("credentials", {
+      email:    form.email,
+      password: form.password,
+      redirect: false,
+    });
+
+    setLoading(false);
+
+    if (result?.error) {
+      setError("Invalid email or password");
+    } else {
+      router.push("/");
+      router.refresh();
     }
   };
 
-  const handleGoogleLogin = () => {
-    // Implement Google login logic here
-    console.log("Google login clicked");
-  };
-
   return (
-    <div className="py-20 mt-20 md:mt-6 sm:mt-6 flex items-center justify-center min-h-screen bg-gray-100">
-      <div className="w-full max-w-md p-8 space-y-8 bg-white rounded-lg shadow-md">
-        <h1 className="text-2xl font-bold text-center text-gray-900">Login</h1>
-        <form className="space-y-6" onSubmit={handleSubmit}>
-          <div className="space-y-1">
-            <label
-              htmlFor="email"
-              className="block text-sm font-medium text-gray-700"
-            >
-              Email
-            </label>
-            <input
-              type="email"
-              id="email"
-              name="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-            />
-          </div>
-          <div className="space-y-1">
-            <label
-              htmlFor="password"
-              className="block text-sm font-medium text-gray-700"
-            >
-              Password
-            </label>
-            <input
-              type="password"
-              id="password"
-              name="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-            />
-          </div>
-          <button
-            type="submit"
-            className="w-full px-4 py-2 text-white bg-green-600 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"
-          >
-            Login
-          </button>
-        </form>
-        {feedbackMessage && (
-          <div className="mt-4 text-center text-red-500">{feedbackMessage}</div>
-        )}
-        <div className="flex justify-between mt-4">
-          <Link
-            href="/forgot-password"
-            className="text-sm text-blue-600 hover:underline"
-          >
-            Forgot Password?
-          </Link>
-          <Link
-            href="/singin"
-            className="text-sm text-blue-600 hover:underline"
-          >
-            Sign Up
-          </Link>
+    <div className="min-h-screen flex items-center justify-center bg-[#F7F7F7] font-poppins px-4">
+      <div className="w-full max-w-[400px]">
+
+        {/* Logo */}
+        <div className="text-center mb-8">
+          <h1 className="text-[28px] font-black text-[#002603]">
+            Eco<span className="text-[#00B207]">bazar</span>
+          </h1>
+          <p className="text-[13px] text-[#999] mt-1">Sign in to your account</p>
         </div>
-        <button
-          onClick={handleGoogleLogin}
-          className="w-full px-4 py-2 mt-4 text-white bg-red-600 rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
-        >
-          Login with Google
-        </button>
+
+        <div className="bg-white rounded-2xl shadow-sm border border-[#F0F0F0] p-6">
+
+          {/* Google */}
+          <button
+            onClick={() => signIn("google", { callbackUrl: "/" })}
+            className="w-full flex items-center justify-center gap-3 border border-[#E0E0E0] rounded-xl py-3 text-[14px] font-semibold text-[#333] hover:bg-[#F7F7F7] transition-all mb-4"
+          >
+            <FcGoogle className="text-[20px]" />
+            Continue with Google
+          </button>
+
+          {/* Divider */}
+          <div className="flex items-center gap-3 mb-4">
+            <div className="flex-1 h-px bg-[#F0F0F0]" />
+            <span className="text-[11px] text-[#999] font-medium">OR</span>
+            <div className="flex-1 h-px bg-[#F0F0F0]" />
+          </div>
+
+          {/* Form */}
+          <form onSubmit={handleLogin} className="space-y-4">
+            {/* Email */}
+            <div>
+              <label className="text-[11px] font-bold text-[#555] uppercase tracking-wider mb-1.5 block">
+                Email
+              </label>
+              <div className="flex items-center border border-[#E0E0E0] rounded-xl overflow-hidden focus-within:border-[#00B207] transition-colors">
+                <MdEmail className="text-[#999] text-[18px] ml-3 flex-shrink-0" />
+                <input
+                  type="email"
+                  value={form.email}
+                  onChange={e => setForm({ ...form, email: e.target.value })}
+                  placeholder="your@email.com"
+                  required
+                  className="flex-1 px-3 py-3 outline-none text-[13px] text-[#333]"
+                />
+              </div>
+            </div>
+
+            {/* Password */}
+            <div>
+              <label className="text-[11px] font-bold text-[#555] uppercase tracking-wider mb-1.5 block">
+                Password
+              </label>
+              <div className="flex items-center border border-[#E0E0E0] rounded-xl overflow-hidden focus-within:border-[#00B207] transition-colors">
+                <MdLock className="text-[#999] text-[18px] ml-3 flex-shrink-0" />
+                <input
+                  type={showPass ? "text" : "password"}
+                  value={form.password}
+                  onChange={e => setForm({ ...form, password: e.target.value })}
+                  placeholder="••••••••"
+                  required
+                  className="flex-1 px-3 py-3 outline-none text-[13px] text-[#333]"
+                />
+                <button type="button" onClick={() => setShowPass(p => !p)}
+                  className="mr-3 text-[#999] hover:text-[#333] transition-colors">
+                  {showPass
+                    ? <MdVisibilityOff className="text-[18px]" />
+                    : <MdVisibility   className="text-[18px]" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Error */}
+            {error && (
+              <p className="text-red-500 text-[12px] font-medium bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+                ❌ {error}
+              </p>
+            )}
+
+            {/* Submit */}
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-[#00B207] hover:bg-[#008a06] disabled:bg-[#CCC] text-white font-bold py-3 rounded-xl text-[14px] transition-all"
+            >
+              {loading ? (
+                <span className="flex items-center justify-center gap-2">
+                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  Signing in...
+                </span>
+              ) : "Sign In"}
+            </button>
+          </form>
+
+          {/* Register link */}
+          <p className="text-center text-[13px] text-[#999] mt-4">
+            Don&apos;t have an account?{" "}
+            <Link href="/register" className="text-[#00B207] font-bold hover:underline">
+              Sign Up
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   );
-};
-
-export default LoginPage;
+}

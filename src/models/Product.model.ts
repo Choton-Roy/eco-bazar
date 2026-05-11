@@ -1,126 +1,96 @@
-import { IProduct } from "@/types/product.types";
-import { generateTraceChain } from "@/utils/blockchainHash";
-import { calculateDynamicPrice } from "@/utils/pricingEngine";
+import mongoose, { Schema, Document, Model } from "mongoose";
 
-const now = new Date();
-const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000);
+export interface IProductDocument extends Document {
+  vendorId: mongoose.Types.ObjectId;
+  name: string;
+  slug: string;
+  description: string;
+  category: string;
+  images: string[];
+  basePrice: number;
+  currentPrice: number;
+  stock: "In Stock" | "Low Stock" | "Out of Stock";
+  quantity: number;
+  unit: string;
+  harvestDate: Date;
+  expiryDate: Date;
+  carbonScore: number;
+  certifications: string[];
+  rating: number;
+  reviews: number;
+  isActive: boolean;
+  groupBuy: {
+    isActive: boolean;
+    area: string;
+    currentMembers: number;
+    requiredMembers: number;
+    discountPercent: number;
+    freeDelivery: boolean;
+    expiresAt: Date;
+  };
+  traceabilityHistory: {
+    step: string;
+    timestamp: Date;
+    location: string;
+    handledBy: string;
+    notes?: string;
+    hash: string;
+    previousHash: string;
+  }[];
+}
 
-export const MOCK_PRODUCTS: IProduct[] = [
+const ProductSchema = new Schema<IProductDocument>(
   {
-    _id: "prod_001",
-    vendorId: "vendor_001",
-    name: "Chinese Vegetables",
-    slug: "chinese-vegetables",
-    description: "Farm-fresh organic Chinese vegetables, harvested this week from our pesticide-free fields.",
-    category: "Vegetables",
-    tags: ["Vegetables", "Organic", "Chinese"],
-    images: ["/images/hot1.png"],
-    thumbnails: ["/images/thumnail1.png", "/images/thumnail2.png"],
-    basePrice: 28,
-    currentPrice: calculateDynamicPrice(28, daysAgo(2)),
-    oldPrice: 48,
-    sale: "30%",
-    stock: "In Stock",
-    quantity: 120,
-    unit: "kg",
-    harvestDate: daysAgo(2),
-    expiryDate: daysAgo(-5),
-    carbonScore: 91,
-    certifications: ["USDA Organic", "Non-GMO"],
-    traceabilityHistory: generateTraceChain("prod_001", "Lakshmipur", "Rahim Farm"),
-    groupBuy: {
-      isActive: true,
-      area: "Lakshmipur",
-      currentMembers: 3,
-      requiredMembers: 5,
-      discountPercent: 15,
-      freeDelivery: false,
-      expiresAt: daysAgo(-2),
+    vendorId:    { type: Schema.Types.ObjectId, ref: "Vendor", required: true },
+    name:        { type: String, required: true, trim: true },
+    slug:        { type: String, required: true, unique: true, lowercase: true },
+    description: { type: String, required: true },
+    category:    { type: String, required: true },
+    images:      [{ type: String }],
+    basePrice:   { type: Number, required: true, min: 0 },
+    currentPrice:{ type: Number, required: true, min: 0 },
+    stock:       {
+      type: String,
+      enum: ["In Stock", "Low Stock", "Out of Stock"],
+      default: "In Stock",
     },
-    brand: "Rahim Organic Farm",
-    sku: "ROF-CHV-001",
-    rating: 5,
-    reviews: 128,
-    isActive: true,
-    createdAt: daysAgo(10),
-    updatedAt: new Date(),
-  },
-  {
-    _id: "prod_002",
-    vendorId: "vendor_001",
-    name: "Green Lettuce",
-    slug: "green-lettuce",
-    description: "Crisp, tender green lettuce. Harvested 4 days ago — dynamic pricing applied.",
-    category: "Vegetables",
-    tags: ["Lettuce", "Salad", "Organic"],
-    images: ["/images/hot3.png"],
-    thumbnails: ["/images/thumnail3.png"],
-    basePrice: 12,
-    currentPrice: calculateDynamicPrice(12, daysAgo(4)),
-    oldPrice: 18,
-    sale: "20%",
-    stock: "Low Stock",
-    quantity: 25,
-    unit: "piece",
-    harvestDate: daysAgo(4),
-    expiryDate: daysAgo(-3),
-    carbonScore: 85,
-    certifications: ["Organic BD"],
-    traceabilityHistory: generateTraceChain("prod_002", "Lakshmipur", "Rahim Farm"),
+    quantity:    { type: Number, default: 0 },
+    unit:        { type: String, default: "kg" },
+    harvestDate: { type: Date, required: true },
+    expiryDate:  { type: Date, required: true },
+    carbonScore: { type: Number, min: 0, max: 100, default: 50 },
+    certifications: [{ type: String }],
+    rating:      { type: Number, min: 0, max: 5, default: 0 },
+    reviews:     { type: Number, default: 0 },
+    isActive:    { type: Boolean, default: true },
     groupBuy: {
-      isActive: true,
-      area: "Lakshmipur",
-      currentMembers: 5,
-      requiredMembers: 5,
-      discountPercent: 15,
-      freeDelivery: true,
-      expiresAt: daysAgo(-1),
+      isActive:        { type: Boolean, default: false },
+      area:            { type: String, default: "" },
+      currentMembers:  { type: Number, default: 0 },
+      requiredMembers: { type: Number, default: 5 },
+      discountPercent: { type: Number, default: 15 },
+      freeDelivery:    { type: Boolean, default: false },
+      expiresAt:       { type: Date },
     },
-    brand: "Rahim Organic Farm",
-    sku: "ROF-LET-002",
-    rating: 4,
-    reviews: 74,
-    isActive: true,
-    createdAt: daysAgo(12),
-    updatedAt: new Date(),
+    traceabilityHistory: [{
+      step:         { type: String },
+      timestamp:    { type: Date },
+      location:     { type: String },
+      handledBy:    { type: String },
+      notes:        { type: String },
+      hash:         { type: String },
+      previousHash: { type: String },
+    }],
   },
-  {
-    _id: "prod_003",
-    vendorId: "vendor_002",
-    name: "Hill-Tract Mangoes",
-    slug: "hill-tract-mangoes",
-    description: "Sweet Himsagar mangoes from Rangamati orchards. Naturally ripened, no chemicals.",
-    category: "Fruits",
-    tags: ["Mango", "Seasonal", "Hill Tract"],
-    images: ["/images/hot5.png"],
-    thumbnails: ["/images/thumnail1.png"],
-    basePrice: 45,
-    currentPrice: calculateDynamicPrice(45, daysAgo(1)),
-    oldPrice: 60,
-    sale: "25%",
-    stock: "In Stock",
-    quantity: 200,
-    unit: "dozen",
-    harvestDate: daysAgo(1),
-    expiryDate: daysAgo(-7),
-    carbonScore: 78,
-    certifications: ["Fair Trade", "Organic BD"],
-    traceabilityHistory: generateTraceChain("prod_003", "Rangamati", "Fatema Orchard"),
-    groupBuy: {
-      isActive: false,
-      area: "Chittagong",
-      currentMembers: 0,
-      requiredMembers: 5,
-      discountPercent: 15,
-      freeDelivery: false,
-      expiresAt: daysAgo(-5),
-    },
-    brand: "Fatema Fresh Picks",
-    sku: "FFP-MNG-003",
-    rating: 5,
-    reviews: 212,
-    isActive: true,
-    createdAt: daysAgo(5),
-    updatedAt: new Date(),
-  },
-];
+  { timestamps: true }
+);
+
+ProductSchema.index({ vendorId: 1 });
+ProductSchema.index({ category: 1 });
+ProductSchema.index({ slug: 1 });
+
+const ProductModel: Model<IProductDocument> =
+  mongoose.models.Product ||
+  mongoose.model<IProductDocument>("Product", ProductSchema);
+
+export default ProductModel;
