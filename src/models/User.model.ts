@@ -5,6 +5,9 @@ export interface IUserDocument extends Document {
   email: string;
   password?: string;
   image?: string;
+  phone?: string;
+  dateOfBirth?: Date;
+  gender?: string;
   role: "customer" | "vendor" | "admin";
   createdAt: Date;
   updatedAt: Date;
@@ -12,11 +15,14 @@ export interface IUserDocument extends Document {
 
 const UserSchema = new Schema<IUserDocument>(
   {
-    name:     { type: String, required: true, trim: true },
-    email:    { type: String, required: true, unique: true, lowercase: true },
-    password: { type: String, select: false }, // Security-র জন্য পাসওয়ার্ড ডিফল্টভাবে দেখাবে না
-    image:    { type: String, default: "" },
-    role:     {
+    name:        { type: String, required: true, trim: true },
+    email:       { type: String, required: true, unique: true, lowercase: true },
+    password:    { type: String, select: false },
+    image:       { type: String, default: "" },
+    phone:       { type: String, default: "" },
+    dateOfBirth: { type: Date },
+    gender:      { type: String, default: "" },
+    role:        {
       type: String,
       enum: ["customer", "vendor", "admin"],
       default: "customer",
@@ -25,7 +31,6 @@ const UserSchema = new Schema<IUserDocument>(
   { timestamps: true }
 );
 
-// Password যেন ফ্রন্টএন্ডে ভুল করে না যায়, তাই এটি সরিয়ে ফেলা হয়
 UserSchema.set("toJSON", {
   transform: (_doc, ret) => {
     delete ret.password;

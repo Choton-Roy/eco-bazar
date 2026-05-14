@@ -14,10 +14,12 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
-  const isPanel = pathname?.startsWith("/vendor")   ||
-                  pathname?.startsWith("/admin")    ||
-                  pathname?.startsWith("/login")    ||
-                  pathname?.startsWith("/register");
+  const isPanel =
+    pathname?.startsWith("/vendor")   ||
+    pathname?.startsWith("/admin")    ||
+    pathname?.startsWith("/login")    ||
+    pathname?.startsWith("/register") ||
+    pathname?.startsWith("/singin");
 
   return (
     <html lang="en">
@@ -25,7 +27,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SessionProvider>
           <ReduxProvider>
             {!isPanel && <Navbar />}
-            <main className="flex-1">{children}</main>
+            {/* Navbar height এর জন্য padding */}
+            <main className={`flex-1 ${!isPanel ? "pt-[140px] xl:pt-[160px]" : ""}`}>
+              {children}
+            </main>
             {!isPanel && <Subcribe />}
             {!isPanel && <FooterPage />}
           </ReduxProvider>

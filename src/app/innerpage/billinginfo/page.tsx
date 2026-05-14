@@ -1,341 +1,359 @@
 "use client";
-import Image from "next/image";
-import Link from "next/link";
-
-// import React, { useState } from "react";
-import { IoIosArrowDown } from "react-icons/io";
-import { IoIosSearch } from "react-icons/io";
-
-import { useSelector } from "react-redux";
-// import { useDispatch, useSelector } from "react-redux";
+import React, { useState } from "react";
+import { useSelector, useDispatch } from "react-redux";
 import { RootState } from "@/store/store";
-import { useEffect, useState } from "react";
-// import { updateQuantity, removeFromCart } from "@/store/slices/cartSlice";
+import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
+import { clearCart } from "@/store/slices/cartSlice";
+import Link from "next/link";
+import {
+  MdLocationOn, MdPhone, MdEmail,
+  MdPayment, MdCheckCircle, MdShoppingBag
+} from "react-icons/md";
 
-const BillingInfo = () => {
-  // const dispatch = useDispatch();
-  const cart = useSelector((state: RootState) => state.cart.cart);
+export default function CheckoutPage() {
+  const { data: session } = useSession();
+  const router   = useRouter();
+  const dispatch = useDispatch();
+
+  const cart       = useSelector((state: RootState) => state.cart.cart);
   const totalPrice = useSelector((state: RootState) => state.cart.totalPrice);
 
-  // country
-  const [countries, setCountries] = useState<{ name: string }[]>([]);
-  const [inputValue, setInputValue] = useState("");
-  const [selected, setSelected] = useState("");
-  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({
+    fullName:    session?.user?.name || "",
+    email:       session?.user?.email || "",
+    phone:       "",
+    address:     "",
+    area:        "",
+    city:        "",
+    paymentMethod: "cash_on_delivery",
+    isGroupBuy:  false,
+  });
 
-  //state selected
-  // const [states, setStates] = useState(null);
-  const [sInputValue, setSInputValue] = useState("");
-  const [sSelected, setSSelected] = useState("");
-  const [sOpen, setSOpen] = useState(false);
+  const [loading,  setLoading]  = useState(false);
+  const [success,  setSuccess]  = useState(false);
+  const [orderId,  setOrderId]  = useState("");
+  const [error,    setError]    = useState("");
 
-  //state
+  const deliveryFee = form.isGroupBuy || totalPrice > 50 ? 0 : 5;
+  const discount    = form.isGroupBuy ? totalPrice * 0.15 : 0;
+  const finalTotal  = totalPrice - discount + deliveryFee;
 
-  console.log(countries);
-  useEffect(() => {
-    fetch("https://restcountries.com/v2/all?fields=name")
-      .then((res) => res.json())
-      .then((data) => {
-        setCountries(data);
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!session) {
+      router.push("/login");
+      return;
+    }
+
+    if (cart.length === 0) {
+      setError("Your cart is empty!");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const orderItems = cart.map((item: any) => ({
+        productId: item._id || item.id,
+        name:      item.title || item.name,
+        quantity:  item.quantity || 1,
+        unitPrice: item.price || item.currentPrice,
+      }));
+
+      const res = await fetch("/api/orders", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerId:     (session.user as any).id || session.user.email,
+          items:          orderItems,
+          deliveryAddress: `${form.address}, ${form.area}, ${form.city}`,
+          deliveryArea:   form.area,
+          paymentMethod:  form.paymentMethod,
+          isGroupBuy:     form.isGroupBuy,
+        }),
       });
-  }, []);
 
-  return (
-    <div className="mt-16 xl:mt-[180px] pl-3 pr-3 py-3 sm:pl-[100px] sm:pr-[100px] md:pl-[100px] md:pr-[100px] xl:pl-[100px] xl:pr-[100px] flex flex-col xl:flex-row justify-between gap-3 font-poppins">
-      {/* billing info  */}
-      <div className="w-full sm:w-full xl:w-[65%] flex flex-col gap-3">
-        <h1 className="text-[24px] leading-9">Billing Information</h1>
-        {/* first name, last name, company name  */}
-        <div className="w-full grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 items-center gap-2">
-          <div className="w-full flex flex-col gap-1">
-            <label className="text-[14px] leading-5">First Name</label>
-            <input
-              type="text"
-              placeholder="Your first name"
-              className="bg-[#FFFFFF] border border-[#E6E6E6] rounded-[6px] p-2"
-            />
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.message || "Order failed. Please try again.");
+        setLoading(false);
+        return;
+      }
+
+      // Success!
+      setOrderId(data.orderId);
+      setSuccess(true);
+      dispatch(clearCart());
+
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Success screen
+  if (success) {
+    return (
+      <div className="min-h-screen bg-[#F7F7F7] flex items-center justify-center px-4 font-poppins">
+        <div className="bg-white rounded-2xl shadow-sm border border-[#F0F0F0] p-8 text-center max-w-md w-full">
+          <div className="w-20 h-20 bg-[#F0FBF0] rounded-full flex items-center justify-center mx-auto mb-4">
+            <MdCheckCircle className="text-[#00B207] text-[48px]" />
           </div>
-          <div className="w-full flex flex-col gap-1">
-            <label className="text-[14px] leading-5">Last Name</label>
-            <input
-              type="text"
-              placeholder="Your last name"
-              className="bg-[#FFFFFF] border rounded-[6px] border-[#E6E6E6] p-2"
-            />
+          <h1 className="text-[24px] font-black text-[#1A1A1A] mb-2">Order Placed! 🎉</h1>
+          <p className="text-[14px] text-[#999] mb-4">
+            Your order has been successfully placed and saved to our database.
+          </p>
+          <div className="bg-[#F7F7F7] rounded-xl px-4 py-3 mb-6">
+            <p className="text-[12px] text-[#999]">Order ID</p>
+            <p className="text-[14px] font-bold text-[#1A1A1A] break-all">{orderId}</p>
           </div>
-          <div className="w-full flex flex-col gap-1">
-            <label className="text-[14px] leading-5">
-              Copany name <span className="text-[#727272]">(optional)</span>
-            </label>
-            <input
-              type="text"
-              placeholder="Company name"
-              className="bg-[#FFFFFF] border rounded-[6px] border-[#E6E6E6] p-2"
-            />
-          </div>
-        </div>
-        {/* street addres  */}
-        <div className="flex flex-col gap-1">
-          <label className="text-[14px] leading-5">Country / Region</label>
-          <input
-            type="email"
-            placeholder="Email"
-            className="w-full border rounded-[6px] p-2"
-          />
-        </div>
-        {/* country region states zip code  */}
-        <div className="grid grid-cols-2 gap-3">
-          {/* country region  */}
-          <div className="w-full flex flex-col gap-1">
-            <label className="text-[14px] leading-5">Country / region</label>
-            <div>
-              <div
-                className={`bg-white p-2 flex items-center justify-between border rounded-[6px]`}
-                onClick={() => setOpen(!open)}
-              >
-                {selected
-                  ? selected.length > 20
-                    ? selected?.substring(0, 20) + "...."
-                    : selected
-                  : "select country"}
-                <IoIosArrowDown
-                  size={20}
-                  className={`${open && "rotate-180"}`}
-                />
+          <div className="space-y-2 mb-6 text-left">
+            <div className="flex justify-between text-[13px]">
+              <span className="text-[#999]">Subtotal</span>
+              <span className="font-semibold">${totalPrice.toFixed(2)}</span>
+            </div>
+            {discount > 0 && (
+              <div className="flex justify-between text-[13px]">
+                <span className="text-[#999]">Group Buy Discount (15%)</span>
+                <span className="font-semibold text-[#00B207]">-${discount.toFixed(2)}</span>
               </div>
-              <ul
-                className={`bg-white bg-opacity-95 mt-2 rounded-[6px] overflow-y-auto absolute z-20 w-72 ${
-                  open ? "max-h-36" : "max-h-0"
-                }`}
-              >
-                <div className="flex items-center sticky top-0 bg-white ">
-                  <IoIosSearch size={18} className="text-gray-700" />
-                  <input
-                    type="text"
-                    value={inputValue}
-                    onChange={(e) =>
-                      setInputValue(e.target.value.toLowerCase())
-                    }
-                    placeholder="Select country"
-                    className="placeholder:text-gray-700 p-2 outline-none"
-                  />
-                </div>
-                {countries?.map((country) => (
-                  <li
-                    key={country?.name}
-                    className={`p-2 text-sm hover:bg-[#00B207] hover:text-white cursor-pointer ${
-                      country?.name?.toLowerCase() ===
-                        selected?.toLowerCase() && "bg-[#00B207] text-white"
-                    } ${
-                      country?.name?.toLowerCase().startsWith(inputValue)
-                        ? "block"
-                        : "hidden"
-                    }`}
-                    onClick={() => {
-                      if (
-                        country?.name?.toLowerCase() !==
-                        selected.toLocaleLowerCase()
-                      ) {
-                        setSelected(country?.name);
-                        setOpen(false);
-                        setInputValue("");
-                      }
-                    }}
-                  >
-                    {country.name}
-                  </li>
-                ))}
-              </ul>
+            )}
+            <div className="flex justify-between text-[13px]">
+              <span className="text-[#999]">Delivery Fee</span>
+              <span className="font-semibold">{deliveryFee === 0 ? "FREE 🎉" : `$${deliveryFee}`}</span>
+            </div>
+            <div className="flex justify-between text-[14px] font-black border-t border-[#F0F0F0] pt-2 mt-2">
+              <span>Total Paid</span>
+              <span className="text-[#00B207]">${finalTotal.toFixed(2)}</span>
             </div>
           </div>
-
-          {/* states */}
-          <div className="w-full flex flex-col gap-1">
-            <label className="text-[14px] leading-5">States</label>
-            <div>
-              <div
-                className={`bg-white border rounded-[6px] flex items-center justify-between p-2`}
-                onClick={() => setSOpen(!sOpen)}
-              >
-                {sSelected
-                  ? sSelected.length > 20
-                    ? sSelected.substring(0, 20) + "..."
-                    : sSelected
-                  : "State"}
-                <IoIosArrowDown
-                  size={20}
-                  className={`${sOpen && "rotate-180"}`}
-                />
-              </div>
-              <ul
-                className={`bg-white overflow-y-auto absolute z-20 w-72 bg-opacity-95 ${
-                  sOpen ? "max-h-36" : "max-h-0"
-                }`}
-              >
-                <div className="flex items-center sticky top-0 bg-white">
-                  <IoIosSearch size={18} className="text-gray-700" />
-                  <input
-                    type="text"
-                    placeholder="State"
-                    value={sInputValue}
-                    className="placeholder:text-gray-700 outline-none p-2"
-                    onChange={(e) =>
-                      setSInputValue(e.target.value.toLowerCase())
-                    }
-                  />
-                </div>
-                {countries?.map((country) => (
-                  <li
-                    key={country?.name}
-                    className={`text-sm p-2 hover:bg-[#00B207] hover:text-white ${
-                      country?.name?.toLowerCase() ===
-                        sSelected.toLowerCase() && "text-white bg-[#00B207]"
-                    } ${
-                      country?.name?.toLowerCase().startsWith(sInputValue)
-                        ? "block"
-                        : "hidden"
-                    }`}
-                    onClick={() => {
-                      if (
-                        country?.name?.toLowerCase() !== sSelected.toLowerCase()
-                      ) {
-                        setSSelected(country?.name);
-                        setSOpen(false);
-                        setSInputValue("");
-                      }
-                    }}
-                  >
-                    {country.name}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          {/* zip code  */}
-          <div className="w-1/2 flex flex-col gap-1">
-            <label className="text-[14px] leading-5">Zip code</label>
-            <input
-              type="text"
-              placeholder="Zip code"
-              className="bg-[#FFFFFF] border border-[#E6E6E6] rounded-sm p-2"
-            />
-          </div>
-        </div>
-        {/* email phone  */}
-        <div className="flex flex-col xl:flex-row items-center gap-4">
-          <div className="flex flex-col gap-1 w-full">
-            <label className="text-[14px] leading-5">Email</label>
-            <input
-              type="email"
-              placeholder="Email Address"
-              className="bg-[#FFFFFF] border border-[#E6E6E6] rounded-[6px] p-2"
-            />
-          </div>
-          <div className=" w-full flex flex-col gap-1">
-            <label className="text-[14px] leading-5">Phone</label>
-            <input
-              type="number"
-              placeholder="Phone number"
-              className="bg-[#FFFFFF] border border-[#E6E6E6] rounded-[6px] p-2"
-            />
-          </div>
-        </div>
-        {/* ship to a different address  */}
-        <div className="flex items-center gap-1">
-          <input
-            type="checkbox"
-            name=""
-            id=""
-            className="accent-green-600 w-4 h-4 cursor-pointer"
-          />
-          <span className="text-[14px] text-[#4D4D4D]">
-            Ship to a different address
-          </span>
-        </div>
-        {/* additinl info  */}
-        <hr className="my-6" />
-        <div>
-          <h3 className="text-[24px]">Additional info</h3>
-          <div className="mt-5">
-            <p className="text-[14px] text-[#1A1A1A]">Order Notes (optional)</p>
-            <textarea
-              placeholder="Notes about your order, e.g. special notes for delivery"
-              className="h-[100px] w-full border border-[#E6E6E6] rounded-[6px] p-3 placeholder:top-0"
-            />
+          <div className="flex gap-3">
+            <Link href="/orderhistory" className="flex-1">
+              <button className="w-full bg-[#00B207] hover:bg-[#008a06] text-white font-bold py-3 rounded-xl text-[14px] transition-all">
+                View Orders
+              </button>
+            </Link>
+            <Link href="/" className="flex-1">
+              <button className="w-full border border-[#E0E0E0] text-[#555] font-bold py-3 rounded-xl text-[14px] hover:bg-[#F5F5F5] transition-all">
+                Home
+              </button>
+            </Link>
           </div>
         </div>
       </div>
-      {/* order  */}
-      <div className="w-full xl:w-[35%] rounded-md">
-        <div className="border border-[#E6E6E6] p-3">
-          <h1>Order summary</h1>
-          <div className="mb-10">
-            {cart.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between gap-1"
-              >
-                <div className="flex items-center gap-2">
-                  <Image src={item.image} alt="" width={50} height={50} />
-                  <p className="text-[12px]">
-                    {item.name} x{item.quantity}
-                  </p>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F7F7F7] font-poppins py-8 px-4 sm:px-[100px]">
+      <h1 className="text-[22px] font-black text-[#1A1A1A] mb-6">Checkout</h1>
+
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+
+        {/* Left — Form */}
+        <div className="xl:col-span-2 space-y-4">
+
+          {/* Delivery Info */}
+          <div className="bg-white rounded-2xl p-5 border border-[#F0F0F0] shadow-sm">
+            <h2 className="text-[15px] font-bold text-[#1A1A1A] mb-4 flex items-center gap-2">
+              <MdLocationOn className="text-[#00B207] text-[20px]" />
+              Delivery Information
+            </h2>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[11px] font-bold text-[#555] uppercase tracking-wider mb-1.5 block">Full Name *</label>
+                  <input
+                    type="text" required value={form.fullName}
+                    onChange={e => setForm({ ...form, fullName: e.target.value })}
+                    className="w-full border border-[#E0E0E0] rounded-xl px-3 py-2.5 text-[13px] outline-none focus:border-[#00B207] transition-colors"
+                  />
                 </div>
-                <p className="text-[12px] font-medium">
-                  ${item.price * item.quantity}
-                </p>
+                <div>
+                  <label className="text-[11px] font-bold text-[#555] uppercase tracking-wider mb-1.5 block">Phone *</label>
+                  <input
+                    type="tel" required value={form.phone}
+                    onChange={e => setForm({ ...form, phone: e.target.value })}
+                    placeholder="+880 1XXX-XXXXXX"
+                    className="w-full border border-[#E0E0E0] rounded-xl px-3 py-2.5 text-[13px] outline-none focus:border-[#00B207] transition-colors"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-[#555] uppercase tracking-wider mb-1.5 block">Email</label>
+                  <input
+                    type="email" value={form.email}
+                    onChange={e => setForm({ ...form, email: e.target.value })}
+                    className="w-full border border-[#E0E0E0] rounded-xl px-3 py-2.5 text-[13px] outline-none focus:border-[#00B207] transition-colors"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-[#555] uppercase tracking-wider mb-1.5 block">Area *</label>
+                  <input
+                    type="text" required value={form.area}
+                    onChange={e => setForm({ ...form, area: e.target.value })}
+                    placeholder="e.g. Lakshmipur, Mirpur"
+                    className="w-full border border-[#E0E0E0] rounded-xl px-3 py-2.5 text-[13px] outline-none focus:border-[#00B207] transition-colors"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-[#555] uppercase tracking-wider mb-1.5 block">City *</label>
+                  <input
+                    type="text" required value={form.city}
+                    onChange={e => setForm({ ...form, city: e.target.value })}
+                    placeholder="e.g. Dhaka"
+                    className="w-full border border-[#E0E0E0] rounded-xl px-3 py-2.5 text-[13px] outline-none focus:border-[#00B207] transition-colors"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-[#555] uppercase tracking-wider mb-1.5 block">Full Address *</label>
+                  <input
+                    type="text" required value={form.address}
+                    onChange={e => setForm({ ...form, address: e.target.value })}
+                    placeholder="House, Road, Area..."
+                    className="w-full border border-[#E0E0E0] rounded-xl px-3 py-2.5 text-[13px] outline-none focus:border-[#00B207] transition-colors"
+                  />
+                </div>
               </div>
-            ))}
+
+              {/* Payment Method */}
+              <div>
+                <label className="text-[11px] font-bold text-[#555] uppercase tracking-wider mb-3 block">
+                  <MdPayment className="inline mr-1" /> Payment Method
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {[
+                    { value: "cash_on_delivery", label: "💵 Cash on Delivery" },
+                    { value: "mobile_banking",   label: "📱 Mobile Banking"   },
+                    { value: "card",             label: "💳 Card Payment"     },
+                  ].map(pm => (
+                    <label key={pm.value}
+                      className={`flex items-center gap-2 p-3 rounded-xl border cursor-pointer transition-all ${
+                        form.paymentMethod === pm.value
+                          ? "border-[#00B207] bg-[#F0FBF0]"
+                          : "border-[#E0E0E0] hover:border-[#00B207]"
+                      }`}>
+                      <input
+                        type="radio" name="payment" value={pm.value}
+                        checked={form.paymentMethod === pm.value}
+                        onChange={e => setForm({ ...form, paymentMethod: e.target.value })}
+                        className="accent-[#00B207]"
+                      />
+                      <span className="text-[13px] font-semibold">{pm.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Group Buy Toggle */}
+              <div className={`flex items-center justify-between p-4 rounded-xl border transition-all ${
+                form.isGroupBuy ? "border-blue-300 bg-blue-50" : "border-[#E0E0E0]"
+              }`}>
+                <div>
+                  <p className="text-[13px] font-bold text-[#1A1A1A]">👥 Join Group Buy</p>
+                  <p className="text-[11px] text-[#999]">Get 15% OFF + Free Delivery if 5 buyers from your area</p>
+                </div>
+                <button type="button"
+                  onClick={() => setForm({ ...form, isGroupBuy: !form.isGroupBuy })}
+                  className={`w-12 h-6 rounded-full transition-all duration-300 relative ${
+                    form.isGroupBuy ? "bg-blue-500" : "bg-[#E0E0E0]"
+                  }`}>
+                  <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all duration-300 ${
+                    form.isGroupBuy ? "left-6" : "left-0.5"
+                  }`} />
+                </button>
+              </div>
+
+              {/* Error */}
+              {error && (
+                <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+                  <p className="text-red-500 text-[12px] font-medium">❌ {error}</p>
+                </div>
+              )}
+
+              {/* Submit */}
+              <button type="submit" disabled={loading}
+                className="w-full bg-[#00B207] hover:bg-[#008a06] disabled:bg-[#CCC] text-white font-bold py-4 rounded-xl text-[15px] transition-all">
+                {loading ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    Placing Order...
+                  </span>
+                ) : `Place Order — $${finalTotal.toFixed(2)}`}
+              </button>
+            </form>
           </div>
-          <div className="flex items-center justify-between">
-            <p className="text-[#4D4D4D] text-[14px]">Total:</p>
-            <p className="text-[18px] font-medium">${totalPrice}</p>
+        </div>
+
+        {/* Right — Order Summary */}
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl p-5 border border-[#F0F0F0] shadow-sm sticky top-24">
+            <h2 className="text-[15px] font-bold text-[#1A1A1A] mb-4 flex items-center gap-2">
+              <MdShoppingBag className="text-[#00B207] text-[20px]" />
+              Order Summary
+            </h2>
+
+            {cart.length === 0 ? (
+              <div className="text-center py-6">
+                <p className="text-[32px] mb-2">🛒</p>
+                <p className="text-[13px] text-[#999]">Your cart is empty</p>
+                <Link href="/innerpage/shop">
+                  <button className="mt-3 text-[#00B207] font-semibold text-[13px] hover:underline">
+                    Browse Products →
+                  </button>
+                </Link>
+              </div>
+            ) : (
+              <>
+                <div className="space-y-3 mb-4 max-h-60 overflow-y-auto">
+                  {cart.map((item: any, i: number) => (
+                    <div key={i} className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0 bg-[#F0F0F0]">
+                        <img src={item.img || item.image || "/images/hot1.png"} alt={item.title}
+                          className="w-full h-full object-cover" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[12px] font-semibold text-[#1A1A1A] truncate">{item.title || item.name}</p>
+                        <p className="text-[11px] text-[#999]">Qty: {item.quantity || 1}</p>
+                      </div>
+                      <p className="text-[13px] font-bold text-[#1A1A1A] flex-shrink-0">
+                        ${((item.price || item.currentPrice) * (item.quantity || 1)).toFixed(2)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="border-t border-[#F0F0F0] pt-3 space-y-2">
+                  <div className="flex justify-between text-[13px]">
+                    <span className="text-[#999]">Subtotal</span>
+                    <span className="font-semibold">${totalPrice.toFixed(2)}</span>
+                  </div>
+                  {discount > 0 && (
+                    <div className="flex justify-between text-[13px]">
+                      <span className="text-[#999]">Group Buy (15%)</span>
+                      <span className="font-semibold text-[#00B207]">-${discount.toFixed(2)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-[13px]">
+                    <span className="text-[#999]">Delivery</span>
+                    <span className={`font-semibold ${deliveryFee === 0 ? "text-[#00B207]" : ""}`}>
+                      {deliveryFee === 0 ? "FREE 🎉" : `$${deliveryFee}`}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[15px] font-black border-t border-[#F0F0F0] pt-2">
+                    <span>Total</span>
+                    <span className="text-[#00B207]">${finalTotal.toFixed(2)}</span>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
-
-          {/* payment method  */}
-          <div className="mt-10">
-            <h3 className="text-[20px] mb-2">Payment Method</h3>
-
-            <label className="flex items-center gap-1 mb-2">
-              <input
-                type="radio"
-                name="paymentMethod" // Added name attribute
-                className="accent-green-600 w-4 h-4 cursor-pointer"
-              />
-              <span className="text-[14px] text-[#4D4D4D]">
-                Cash on Delivery
-              </span>
-            </label>
-
-            <label className="flex items-center gap-1 mb-2">
-              <input
-                type="radio"
-                name="paymentMethod" // Same name for all options
-                className="accent-green-600 w-4 h-4 cursor-pointer"
-              />
-              <span className="text-[14px] text-[#4D4D4D]">Paypal</span>
-            </label>
-
-            <label className="flex items-center gap-1 mb-5">
-              <input
-                type="radio"
-                name="paymentMethod" // Same name for all options
-                className="accent-green-600 w-4 h-4 cursor-pointer"
-              />
-              <span className="text-[14px] text-[#4D4D4D]">Amazon Pay</span>
-            </label>
-          </div>
-
-          <Link href="/">
-            <button className="bg-[#00B207] w-full py-[12px] text-[16px] text-white font-medium rounded-full">
-              Place Order
-            </button>
-          </Link>
         </div>
       </div>
     </div>
   );
-};
-
-export default BillingInfo;
+}
