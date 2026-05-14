@@ -1,32 +1,36 @@
-import { auth } from "@/auth";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { getToken } from "next-auth/jwt";
 
-export default auth((req) => {
+export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  const session = req.auth;
 
-  // Vendor page — login লাগবে + vendor/admin role
+  const token = await getToken({
+    req,
+    secret: process.env.NEXTAUTH_SECRET,
+  });
+
+  // Vendor routes
   if (pathname.startsWith("/vendor")) {
-    if (!session) {
+    if (!token) {
       return NextResponse.redirect(new URL("/login", req.url));
     }
-    if (session.user.role === "customer") {
+    if (token.role === "customer") {
       return NextResponse.redirect(new URL("/", req.url));
     }
   }
 
-  // Admin page — শুধু admin
+  // Admin routes
   if (pathname.startsWith("/admin")) {
-    if (!session) {
+    if (!token) {
       return NextResponse.redirect(new URL("/login", req.url));
     }
-    if (session.user.role !== "admin") {
+    if (token.role !== "admin") {
       return NextResponse.redirect(new URL("/", req.url));
     }
   }
 
   return NextResponse.next();
-});
+}
 
 export const config = {
   matcher: ["/vendor/:path*", "/admin/:path*"],

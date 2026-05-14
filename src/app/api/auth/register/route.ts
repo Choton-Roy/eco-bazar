@@ -5,11 +5,11 @@ import UserModel from "@/models/User.model";
 
 export async function POST(req: NextRequest) {
   try {
-    const { name, email, password } = await req.json();
+    const { name, email, password, phone, dateOfBirth, gender } = await req.json();
 
     if (!name || !email || !password) {
       return NextResponse.json(
-        { message: "All fields are required" },
+        { message: "Name, email and password are required" },
         { status: 400 }
       );
     }
@@ -26,22 +26,25 @@ export async function POST(req: NextRequest) {
     const existing = await UserModel.findOne({ email });
     if (existing) {
       return NextResponse.json(
-        { message: "Email already registered" },
+        { message: "This email is already registered" },
         { status: 400 }
       );
     }
 
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    const user = await UserModel.create({
+    await UserModel.create({
       name,
       email,
-      password: hashedPassword,
-      role: "customer",
+      password:    hashedPassword,
+      phone:       phone       || "",
+      dateOfBirth: dateOfBirth || null,
+      gender:      gender      || "",
+      role:        "customer",
     });
 
     return NextResponse.json(
-      { message: "Account created successfully!", userId: user._id },
+      { message: "Account created successfully!" },
       { status: 201 }
     );
 
